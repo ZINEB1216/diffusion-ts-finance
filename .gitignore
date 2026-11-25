@@ -1,0 +1,19 @@
+# Checkpoints (lourds -> Drive partagé, pas Git)
+checkpoints/
+*.pt
+*.pth
+
+# Résultats volumineux (garder les .csv légers, ignorer le reste si besoin)
+experiments/results/*.npy
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+env/
+
+# OS / éditeurs
+.DS_Store
+.vscode/
+.idea/

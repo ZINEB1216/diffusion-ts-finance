@@ -1,0 +1,12 @@
+# Cœur (déjà présents sur Colab/Kaggle)
+torch>=2.0
+numpy
+matplotlib
+pyyaml
+
+# Données & baselines (à installer selon la phase)
+gluonts          # benchmarks (exchange_rate) + baseline DeepAR  — phase 1/2
+yfinance         # données financières réelles                   — phase 3
+statsmodels      # baseline ARIMA                                 — phase 3
+arch             # baseline GARCH (volatilité)                    — phase 3
+pandas

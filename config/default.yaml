@@ -1,0 +1,33 @@
+# Configuration par défaut — un seul endroit pour tous les hyperparamètres.
+# Chaque expérience peut copier ce fichier et ne changer que ce qui diffère.
+
+seed: 42
+
+data:
+  name: toy            # toy | exchange_rate | yfinance
+  window: 50           # L : longueur de la série
+  n_features: 1        # D
+  batch_size: 64
+  mask:
+    strategy: random   # random (imputation) | forecast | block
+    ratio: 0.3         # pour random : proportion de points à prédire
+    horizon: 10        # pour forecast : nb de pas futurs à prédire
+
+diffusion:
+  T: 100               # nombre de pas de diffusion
+  beta_start: 0.0001
+  beta_end: 0.02
+
+model:
+  hidden: 128
+  t_dim: 128
+
+training:
+  lr: 0.001
+  n_steps: 20000
+  log_every: 100
+  save_every: 500
+  ckpt_path: /content/drive/MyDrive/projet_diffusion/checkpoints/last.pt
+
+eval:
+  n_samples: 50        # nb d'échantillons pour estimer CRPS / intervalles
