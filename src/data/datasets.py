@@ -65,3 +65,15 @@ def load_yfinance(tickers, start, end, window=50, train_frac=0.7, val_frac=0.1,
         prices = prices[:, None]
     data = to_log_returns(prices)                              # (T-1, D)
     return _split_normalize_window(data, window, train_frac, val_frac, device)
+
+# ----------------------------------------------------------------------
+# electricity — benchmark structuré (consommation horaire, forte saisonnalité).
+# ----------------------------------------------------------------------
+def load_electricity(window=72, n_series=10, train_frac=0.7, val_frac=0.1, device="cpu"):
+    from gluonts.dataset.repository.datasets import get_dataset
+
+    ds = get_dataset("electricity")
+    series = [np.asarray(e["target"], dtype=np.float64) for e in list(ds.train)[:n_series]]
+    T = min(len(s) for s in series)
+    data = np.stack([s[:T] for s in series], axis=1)        # (T, n_series)
+    return _split_normalize_window(data, window, train_frac, val_frac, device)
