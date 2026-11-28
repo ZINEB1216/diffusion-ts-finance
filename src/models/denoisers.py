@@ -1,9 +1,4 @@
-"""Réseaux de débruitage : prédisent le bruit epsilon à partir de la série
-bruitée, du contexte observé et du pas de temps t.
-
-DenoiseNet = U-Net 1D léger (validé sur la tâche jouet).
-Owner : membre A.
-"""
+"""Débruiteur dilaté résiduel (style WaveNet/CSDI)."""
 import math
 import torch
 import torch.nn as nn
@@ -11,47 +6,47 @@ import torch.nn.functional as F
 
 
 def timestep_embedding(t, dim):
-    """Embedding sinusoïdal du pas de diffusion t (comme dans les Transformers)."""
     half = dim // 2
     freqs = torch.exp(-math.log(10000) * torch.arange(half, device=t.device) / half)
     args = t[:, None].float() * freqs[None]
-    return torch.cat([torch.cos(args), torch.sin(args)], dim=-1)   # (B, dim)
+    return torch.cat([torch.cos(args), torch.sin(args)], dim=-1)
+
+
+class ResidualBlock(nn.Module):
+    def __init__(self, hidden, dilation, t_dim):
+        super().__init__()
+        self.conv = nn.Conv1d(hidden, 2 * hidden, 3, padding=dilation, dilation=dilation)
+        self.t_proj = nn.Linear(t_dim, 2 * hidden)
+        self.out = nn.Conv1d(hidden, 2 * hidden, 1)
+
+    def forward(self, x, temb):
+        h = self.conv(x) + self.t_proj(temb).unsqueeze(-1)
+        a, b = h.chunk(2, dim=1)
+        h = torch.tanh(a) * torch.sigmoid(b)
+        h = self.out(h)
+        res, skip = h.chunk(2, dim=1)
+        return (x + res) / math.sqrt(2.0), skip
 
 
 class DenoiseNet(nn.Module):
-    """U-Net 1D léger.
-
-    Entrée : série bruitée x_t + contexte observé (x_cond * cond_mask) + t.
-    Sortie : bruit prédit, même forme que x_t.  (B, L, D)
-    """
-
-    def __init__(self, n_features, hidden=128, t_dim=128):
+    def __init__(self, n_features, hidden=64, t_dim=128, n_layers=8):
         super().__init__()
         self.t_dim = t_dim
-        self.t_mlp = nn.Sequential(
-            nn.Linear(t_dim, hidden), nn.SiLU(), nn.Linear(hidden, hidden)
-        )
-        self.in_proj = nn.Conv1d(n_features * 2, hidden, 3, padding=1)
-        self.block1 = nn.Conv1d(hidden, hidden, 3, padding=1)
-        self.block2 = nn.Conv1d(hidden, hidden, 3, padding=1)
-        self.out_proj = nn.Conv1d(hidden, n_features, 3, padding=1)
+        self.t_mlp = nn.Sequential(nn.Linear(t_dim, t_dim), nn.SiLU(), nn.Linear(t_dim, t_dim))
+        self.in_proj = nn.Conv1d(n_features * 3, hidden, 1)
+        self.blocks = nn.ModuleList([
+            ResidualBlock(hidden, dilation=2 ** (i % 6), t_dim=t_dim) for i in range(n_layers)
+        ])
+        self.out1 = nn.Conv1d(hidden, hidden, 1)
+        self.out2 = nn.Conv1d(hidden, n_features, 1)
 
     def forward(self, x_t, cond_mask, x_cond, t):
-        temb = self.t_mlp(timestep_embedding(t, self.t_dim))     # (B, hidden)
-        inp = torch.cat([x_t, x_cond * cond_mask], dim=-1)       # (B, L, 2D)
-        h = inp.transpose(1, 2)                                  # (B, 2D, L)
-        h = F.silu(self.in_proj(h))
-        h = h + temb.unsqueeze(-1)                               # injection de t
-        h = F.silu(self.block1(h))
-        h = F.silu(self.block2(h))
-        return self.out_proj(h).transpose(1, 2)                 # (B, L, D)
-
-
-# ----------------------------------------------------------------------
-# Variantes d'architecture pour l'étude comparative (phase 2).
-# À implémenter par le membre A.
-# ----------------------------------------------------------------------
-class ResidualDenoiseNet(nn.Module):
-    """TODO (phase 2) : version plus profonde avec blocs résiduels dilatés,
-    style WaveNet/CSDI, pour comparer la capacité du débruiteur."""
-    pass
+        temb = self.t_mlp(timestep_embedding(t, self.t_dim))
+        inp = torch.cat([x_t, x_cond * cond_mask, cond_mask], dim=-1)
+        h = F.silu(self.in_proj(inp.transpose(1, 2)))
+        skips = 0
+        for blk in self.blocks:
+            h, skip = blk(h, temb)
+            skips = skips + skip
+        h = F.silu(self.out1(skips))
+        return self.out2(h).transpose(1, 2)
