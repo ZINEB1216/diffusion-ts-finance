@@ -1,6 +1,6 @@
 # Modèles de diffusion pour la prévision probabiliste et l'imputation de séries temporelles
 
-Étude comparative et application aux données financières — projet Machine Learning (équipe de 4, ~40 jours).
+Étude comparative et application aux données financières : projet Machine Learning 
 
 ## Idée
 
