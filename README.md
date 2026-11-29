@@ -57,10 +57,10 @@ Un T4 gratuit (Colab) ou Kaggle (30 h/sem/compte) suffit : les données sont lé
 
 ## Rôles
 
-- **A** — modèles diffusion (`models/diffusion.py`, `models/denoisers.py`)
-- **B** — données (`src/data/*`)
-- **C** — évaluation & baselines (`evaluation/*`, `models/baselines.py`)
-- **D** — entraînement & intégration (`training/*`, `config/`, notebooks)
+- **A** : modèles diffusion (`models/diffusion.py`, `models/denoisers.py`)
+- **B** : données (`src/data/*`)
+- **C** : évaluation & baselines (`evaluation/*`, `models/baselines.py`)
+- **D** : entraînement & intégration (`training/*`, `config/`, notebooks)
 
 ## État
 
