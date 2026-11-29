@@ -12,3 +12,4 @@ arch             # baseline GARCH (volatilité)                    — phase 3
 pandas
 # Interface
 streamlit
+plotly

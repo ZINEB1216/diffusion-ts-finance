@@ -13,7 +13,7 @@ from src.models.diffusion import make_schedule, sample
 class DiffusionService:
     def __init__(self, artifact_path, device=None):
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        ck = torch.load(artifact_path, map_location=self.device)
+        ck = torch.load(artifact_path, map_location=self.device, weights_only=False)
         self.D = ck["n_features"]
         self.window = ck["window"]
         self.horizon = ck["horizon"]
