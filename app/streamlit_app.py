@@ -31,7 +31,8 @@ st.markdown(f"""
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
   html, body, [class*="css"] {{ font-family:'Inter',sans-serif; }}
   .stApp {{ background:{CANVAS}; }}
-  #MainMenu, footer, header {{ visibility:hidden; }}
+    #MainMenu, footer {{ visibility:hidden; }}
+    header[data-testid="stHeader"] {{ background:transparent; }}
   .block-container {{ padding-top:1.2rem; padding-bottom:3rem; max-width:1250px; }}
 
   .hero {{ background:linear-gradient(120deg,#4f46e5 0%,#7c3aed 55%,#9333ea 100%);
