@@ -59,7 +59,7 @@ def load_yfinance(tickers, start, end, window=50, train_frac=0.7, val_frac=0.1,
                   device="cpu"):
     import yfinance as yf
 
-    df = yf.download(tickers, start=start, end=end, progress=False)["Close"]
+    df = yf.download(tickers, start=start, end=end, progress=False, auto_adjust=True)["Close"]
     prices = df.dropna().to_numpy(dtype=np.float64)             # (T, D)
     if prices.ndim == 1:
         prices = prices[:, None]
