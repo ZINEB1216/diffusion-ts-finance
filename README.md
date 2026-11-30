@@ -1,6 +1,6 @@
 # Modèles de diffusion pour la prévision probabiliste et l'imputation de séries temporelles
 
-Étude comparative et application aux données financières — projet Machine Learning (équipe de 4, ~40 jours).
+Étude comparative et application aux données financières : projet Machine Learning 
 
 ## Idée
 
@@ -57,10 +57,10 @@ Un T4 gratuit (Colab) ou Kaggle (30 h/sem/compte) suffit : les données sont lé
 
 ## Rôles
 
-- **A** — modèles diffusion (`models/diffusion.py`, `models/denoisers.py`)
-- **B** — données (`src/data/*`)
-- **C** — évaluation & baselines (`evaluation/*`, `models/baselines.py`)
-- **D** — entraînement & intégration (`training/*`, `config/`, notebooks)
+- **A** : modèles diffusion (`models/diffusion.py`, `models/denoisers.py`)
+- **B** : données (`src/data/*`)
+- **C** : évaluation & baselines (`evaluation/*`, `models/baselines.py`)
+- **D** : entraînement & intégration (`training/*`, `config/`, notebooks)
 
 ## État
 
