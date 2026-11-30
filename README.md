@@ -1,72 +1,163 @@
 # Modèles de diffusion pour la prévision probabiliste et l'imputation de séries temporelles
 
-Étude comparative et application aux données financières : projet Machine Learning 
+Étude comparative et application aux données financières — **Projet Machine Learning, École Centrale Casablanca**.
 
-## Idée
+Ré-implémentation d'un modèle de diffusion conditionnel (type DDPM, inspiré de **CSDI**) pour l'**imputation**
+et la **prévision probabiliste** de séries temporelles, comparé à des références classiques et neuronales, puis
+décliné en une **application métier déployable** (*RiskLab*) sur des actifs financiers réels.
 
-Réimplémenter **nous-mêmes** un modèle de diffusion (DDPM) pour séries temporelles,
-le comparer à des baselines, et l'appliquer à des données financières réelles.
-La logique vit dans `src/` ; les notebooks ne font qu'**orchestrer et visualiser**.
+> **Conclusion centrale.** Sur la finance efficiente, aucun modèle ne bat la marche aléatoire en précision
+> ponctuelle (paradoxe de Meese–Rogoff) ; sur des données structurées (électricité), la diffusion domine
+> nettement. La vraie valeur de la diffusion est la **quantification calibrée de l'incertitude**.
 
-## Structure
+---
+
+## Structure du dépôt
 
 ```
-src/
-  data/        chargement, masquage, preprocessing
-  models/      diffusion (cœur), denoisers (archi), baselines
-  training/    boucle d'entraînement + checkpoints/reprise
-  evaluation/  métriques (CRPS, RMSE masqué, couverture) + visualisation
-  utils.py     seed, device
-config/        hyperparamètres (default.yaml)
-notebooks/     01_sanity_toy, 02_exchange_rate, 03_comparaison, 04_finance_reel
-experiments/   résultats (.csv) + figures
-report/        rapport
+diffusion-ts-finance/
+├── src/                      # moteur réutilisable
+│   ├── models/               #   diffusion.py, denoisers.py (conv / transformer / CSDI), baselines.py
+│   ├── data/                 #   datasets.py, masking.py, preprocessing.py
+│   ├── evaluation/           #   metrics.py (CRPS, RMSE, MAE, couverture), visualize.py
+│   ├── training/trainer.py   #   boucle d'entraînement + checkpoints
+│   └── utils.py              #   set_seed, device, …
+├── notebooks/                # expériences reproductibles (1 → 6)
+├── app/                      # application RiskLab (interface + service d'inférence)
+│   ├── inference.py          #   DiffusionService : impute / forecast / VaR
+│   ├── train_yfinance.py     #   entraîne le modèle sur un actif réel
+│   ├── streamlit_app.py      #   tableau de bord
+│   └── artifacts/model.pt    #   modèle AAPL pré-entraîné (fourni)
+├── config/default.yaml       # hyperparamètres indicatifs
+├── Dockerfile                # conteneurisation de l'application
+├── PLAN.md                   # cadrage et découpage du travail
+├── requirements.txt          # dépendances (versions figées)
+└── README.md
 ```
 
-## Convention de forme
+---
 
-Partout : **`(B, L, D)`** — batch, longueur, nb de variables.
-`cond_mask` : **1 = observé** (contexte donné au modèle), **0 = à prédire**.
+## Installation
 
-## Démarrage rapide (Colab / Kaggle)
+Python **3.10 – 3.13** recommandé.
 
 ```bash
-git clone <url-du-repo>
 cd diffusion-ts-finance
-pip install -r requirements.txt   # torch/numpy déjà présents sur Colab
+
+python -m venv .venv
+# Windows :        .venv\Scripts\activate
+# macOS / Linux :  source .venv/bin/activate
+
+pip install -r requirements.txt
 ```
 
-Puis ouvrir `notebooks/01_sanity_toy.ipynb` et tout exécuter.
-Il doit retrouver le résultat validé au J1 (imputation d'une sinusoïde).
+Les versions sont **figées** dans `requirements.txt` pour garantir la reproductibilité. Sous Linux avec GPU,
+`pip` installe automatiquement le build CUDA de PyTorch.
 
-## GPU
+---
 
-Un T4 gratuit (Colab) ou Kaggle (30 h/sem/compte) suffit : les données sont légères.
-À 4, répartir les expériences entre comptes. **Checkpoints lourds -> Drive partagé**
-(ignorés par Git, voir `.gitignore`), **résultats légers (.csv, figures) -> Git**.
+## Données
 
-## Plan (5 phases)
+| Jeu | Source | Accès |
+|-----|--------|-------|
+| `exchange_rate` | 8 taux de change quotidiens (benchmark GluonTS) | téléchargé automatiquement par GluonTS |
+| `electricity` | consommation horaire, 10 séries (benchmark GluonTS) | téléchargé automatiquement par GluonTS |
+| Actifs réels | Yahoo Finance (actions, indices, crypto, change) | téléchargé à la volée via `yfinance` |
 
-| Phase | Jours | Objectif |
-|---|---|---|
-| 0 Fondations | J1–3 | repo propre, modèle toy depuis `src/`, interfaces figées |
-| 1 Premier vrai modèle | J4–11 | `exchange_rate` + métriques chiffrées (CRPS, RMSE masqué) |
-| 2 Étude comparative | J12–23 | 2ᵉ modèle diffusion + baselines, même protocole |
-| 3 Application finance | J24–32 | yfinance (log-returns), prévision + imputation, analyse volatilité |
-| 4 Rapport & soutenance | J33–40 | rédaction, reproductibilité, slides, marge |
+Seul traitement sur les données financières réelles : passage aux **log-rendements**
+`r_t = ln(P_t / P_{t-1})`, puis fenêtrage. La normalisation est calée **uniquement sur le train** (anti-fuite).
 
-## Rôles
+---
 
-- **A** : modèles diffusion (`models/diffusion.py`, `models/denoisers.py`)
-- **B** : données (`src/data/*`)
-- **C** : évaluation & baselines (`evaluation/*`, `models/baselines.py`)
-- **D** : entraînement & intégration (`training/*`, `config/`, notebooks)
+## Reproduire les expériences (notebooks)
 
-## État
+Les notebooks sont conçus pour **Google Colab** (clonage du dépôt + installation en première cellule, GPU T4
+suffisant). Pour chacun : ouvrir sur Colab, choisir un runtime **GPU**, puis exécuter les cellules de haut en bas.
 
-- [x] Cœur diffusion validé sur tâche jouet (sinusoïdes)
-- [ ] Chargement `exchange_rate`
-- [ ] Métriques chiffrées branchées
-- [ ] Baselines
-- [ ] Données financières réelles
-- [ ] Rapport
+| Notebook | Contenu |
+|----------|---------|
+| `1_exploration.ipynb` | analyse exploratoire de `exchange_rate` |
+| `2_entrainement.ipynb` | entraînement du modèle de diffusion |
+| `3_comparaison.ipynb` | diffusion vs interpolation / marche aléatoire / DeepAR / naïf |
+| `4_electricity.ipynb` | jeu structuré (où la diffusion l'emporte) |
+| `5_ablation_backbone.ipynb` | ablation d'architecture : conv vs transformer vs CSDI |
+| `6_application_yfinance.ipynb` | EDA des données réelles de l'application |
+
+> La graine aléatoire est fixée (`set_seed(42)`). Sur GPU, les résultats peuvent varier au dernier chiffre
+> (non-déterminisme CUDA), sans changer les conclusions.
+
+---
+
+## Lancer l'application (RiskLab)
+
+Le modèle pré-entraîné (`app/artifacts/model.pt`, sur AAPL) est fourni : l'application démarre directement.
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+Dans l'interface : choisir un actif (AAPL, SPY, BTC-USD, …), puis **Lancer l'analyse**. On obtient un cône de
+prévision calibré, les mesures de risque **VaR** et **Expected Shortfall**, les scénarios simulés et un onglet
+d'imputation.
+
+**Sur Google Colab (sans installation locale)** — exécuter cette cellule ; elle clone le dépôt, installe les
+dépendances et expose l'application par une URL publique temporaire (`trycloudflare.com`) :
+
+```python
+import os, time, subprocess
+os.chdir('/content')
+!rm -rf diffusion-ts-finance
+!git clone https://github.com/ZINEB1216/diffusion-ts-finance.git
+os.chdir('/content/diffusion-ts-finance')
+!pip install -q -r requirements.txt
+
+!wget -q -O /content/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+!chmod +x /content/cloudflared
+
+env = dict(os.environ, PYTHONPATH="/content/diffusion-ts-finance")
+subprocess.Popen(
+    ["streamlit", "run", "app/streamlit_app.py", "--server.port", "8501",
+     "--server.headless", "true", "--server.enableCORS", "false",
+     "--server.enableXsrfProtection", "false"],
+    cwd="/content/diffusion-ts-finance", env=env,
+    stdout=open("/content/streamlit.log", "w"), stderr=subprocess.STDOUT)
+time.sleep(10)
+
+!/content/cloudflared tunnel --url http://localhost:8501
+```
+
+La cellule du tunnel **reste en exécution** (c'est normal) ; cliquer sur l'URL `trycloudflare.com` affichée.
+
+**Ré-entraîner sur un autre actif** (optionnel) :
+
+```bash
+python -m app.train_yfinance --tickers MSFT --start 2015-01-01 --end 2024-01-01
+```
+
+**Déploiement conteneurisé** :
+
+```bash
+docker build -t risklab .
+docker run -p 8501:8501 risklab
+```
+
+---
+
+## Résultats clés
+
+| Tâche | `exchange_rate` (efficient) | `electricity` (structuré) |
+|-------|-----------------------------|---------------------------|
+| Imputation | interpolation ≳ diffusion | **diffusion** > interpolation |
+| Prévision | **marche aléatoire** > diffusion | **diffusion** ≫ marche aléatoire |
+
+L'ablation d'architecture montre une amélioration **monotone** conv → attention temporelle → CSDI
+(attention temps + variables), au prix d'un surcoût calculatoire important pour la variante CSDI.
+
+---
+
+## Équipe
+
+**Réalisé par** : Erraji Hamza · Lemouakni Assiya · Makik Zineb · Zennaba Nada
+**Encadrant** : Lamrani Youssef
+
+---
