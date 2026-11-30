@@ -1,21 +1,19 @@
-"""Baselines pour l'étude comparative (phase 2).
-Owner : membre C.
+"""Baselines déterministes pour l'étude comparative.
 
-Elles doivent respecter la MÊME interface d'évaluation que le modèle de
-diffusion : produire, pour chaque série, soit un point, soit (idéalement)
-plusieurs échantillons, afin de calculer les mêmes métriques (CRPS, RMSE masqué).
+Seule l'interpolation linéaire est implémentée ici (référence d'imputation).
+Les baselines probabilistes — DeepAR et le prédicteur naïf (SeasonalNaive) —
+sont évaluées directement via GluonTS dans le notebook `3_comparaison.ipynb`,
+car elles reposent sur l'API d'entraînement/prédiction de cette bibliothèque.
 """
 import numpy as np
 import torch
 
 
-# ----------------------------------------------------------------------
-# Baseline 1 — interpolation linéaire (imputation). Déterministe.
-# Simple, utile comme plancher de performance.
-# ----------------------------------------------------------------------
 def linear_interpolation_impute(x0, cond_mask):
-    """x0, cond_mask : (B, L, D). Renvoie la série complétée par interpolation
-    linéaire sur les points masqués (cond_mask==0)."""
+    """Imputation par interpolation linéaire des points masqués.
+
+    x0, cond_mask : (B, L, D) ; cond_mask == 1 pour les points observés.
+    Renvoie la série complétée (déterministe, sans mesure d'incertitude)."""
     x = x0.clone().cpu().numpy()
     m = cond_mask.cpu().numpy().astype(bool)
     B, L, D = x.shape
@@ -27,22 +25,3 @@ def linear_interpolation_impute(x0, cond_mask):
             if obs.sum() >= 2:
                 out[b, ~obs, d] = np.interp(idx[~obs], idx[obs], x[b, obs, d])
     return torch.from_numpy(out).to(x0.device)
-
-
-# ----------------------------------------------------------------------
-# Baseline 2 — DeepAR (prévision probabiliste autorégressive).
-# TODO (phase 2) : wrapper autour de GluonTS DeepAREstimator.
-# Doit renvoyer des échantillons pour un CRPS comparable.
-# ----------------------------------------------------------------------
-class DeepARBaseline:
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("À implémenter avec gluonts.torch DeepAREstimator")
-
-
-# ----------------------------------------------------------------------
-# Baseline 3 — ARIMA / GARCH (classique, pour la finance).
-# TODO (phase 3) : statsmodels / arch. Pour la prévision de volatilité.
-# ----------------------------------------------------------------------
-class ArimaBaseline:
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("À implémenter avec statsmodels / arch")
